@@ -225,13 +225,13 @@ namespace DriverGuardPrototype
                 ForeColor = Color.White,
                 ShowImageMargin = false
             };
-            menuRestart = new ToolStripMenuItem("Khởi Động Lại Máy")
+            menuRestart = new ToolStripMenuItem("Khởi Động Lại")
             {
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
             };
             menuRestart.Click += (s, e) => ExecutePowerAction("restart");
 
-            menuShutdown = new ToolStripMenuItem("Tắt Nguồn Máy Tính")
+            menuShutdown = new ToolStripMenuItem("Tắt Nguồn")
             {
                 ForeColor = Color.FromArgb(255, 100, 100),
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
@@ -322,8 +322,8 @@ namespace DriverGuardPrototype
                 btnCheckUpdate.Text = "Cập Nhật App";
                 lblLogTitle.Text = "Nhật ký hoạt động && Cảnh báo xung đột:";
                 btnPowerMain.Text = "Làm Mới Giao Diện";
-                menuRestart.Text = "Khởi Động Lại Máy";
-                menuShutdown.Text = "Tắt Nguồn Máy Tính";
+                menuRestart.Text = "Khởi Động Lại";
+                menuShutdown.Text = "Tắt Nguồn";
 
                 if (trayIcon?.ContextMenuStrip != null && trayIcon.ContextMenuStrip.Items.Count >= 3)
                 {
@@ -339,8 +339,8 @@ namespace DriverGuardPrototype
             string title = isEnglish ? "System Action Confirmation" : "Xác Nhận Thao Tác Hệ Thống";
             string message = action switch
             {
-                "restart" => isEnglish ? "Are you sure you want to RESTART the computer now?" : "Bạn có chắc chắn muốn KHỞI ĐỘNG LẠI máy tính ngay bây giờ không?",
-                "shutdown" => isEnglish ? "Are you sure you want to SHUT DOWN the computer now?" : "Bạn có chắc chắn muốn TẮT NGUỒN máy tính ngay bây giờ không?",
+                "restart" => isEnglish ? "Are you sure you want to RESTART now?" : "Bạn có chắc chắn muốn KHỞI ĐỘNG LẠI ngay bây giờ không?",
+                "shutdown" => isEnglish ? "Are you sure you want to SHUT DOWN now?" : "Bạn có chắc chắn muốn TẮT NGUỒN ngay bây giờ không?",
                 _ => ""
             };
 
