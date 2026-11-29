@@ -35,6 +35,7 @@ namespace DriverGuardPrototype
         private Button btnPowerMain = null!;
         private Button btnPowerArrow = null!;
         private ContextMenuStrip powerMenu = null!;
+        private ToolStripMenuItem menuFixShell = null!;
         private ToolStripMenuItem menuRestart = null!;
         private ToolStripMenuItem menuShutdown = null!;
         private RichTextBox txtLog;
@@ -166,39 +167,18 @@ namespace DriverGuardPrototype
             {
                 btnPowerMain.Enabled = false;
                 AppendLog(isEnglish
-                    ? "[SYSTEM] Repairing black screen & restoring missing Power buttons..."
-                    : "[HỆ THỐNG] Đang sửa lỗi đen màn hình & khôi phục nút Nguồn hệ thống...", Color.Cyan);
-
+                    ? "[SYSTEM] Refreshing hardware stack to load new drivers..."
+                    : "[HỆ THỐNG] Đang làm mới hệ thống và ép nạp Driver mới...", Color.Cyan);
                 try
                 {
-                    using (RegistryKey? subKey1 = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer"))
-                    {
-                        subKey1?.SetValue("NoClose", 0, RegistryValueKind.DWord);
-                    }
-                    using (RegistryKey? subKey2 = Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer"))
-                    {
-                        subKey2?.SetValue("NoClose", 0, RegistryValueKind.DWord);
-                    }
-
-                    RunHiddenCommand("pnputil.exe", "/scan-devices");
-                    RunHiddenCommand("taskkill.exe", "/f /im explorer.exe");
-                    await Task.Delay(1000);
-
-                    ProcessStartInfo explorerPsi = new ProcessStartInfo
-                    {
-                        FileName = "explorer.exe",
-                        UseShellExecute = true,
-                        CreateNoWindow = true
-                    };
-                    Process.Start(explorerPsi);
-
+                    await Task.Run(() => RunHiddenCommand("pnputil.exe", "/scan-devices"));
                     AppendLog(isEnglish
-                        ? "[SUCCESS] System hot-reloaded successfully! Power buttons restored."
-                        : "[THÀNH CÔNG] Đã làm mới hệ thống! Khôi phục nút Nguồn và sửa lỗi đen màn hình thành công.", Color.LightGreen);
+                        ? "[SUCCESS] System refreshed! No reboot required."
+                        : "[THÀNH CÔNG] Đã làm mới hệ thống phần cứng thành công! Không cần khởi động lại máy.", Color.LightGreen);
                 }
                 catch (Exception ex)
                 {
-                    AppendLog($"[HOT-RELOAD ERROR] {ex.Message}", Color.Red);
+                    AppendLog($"[HARDWARE REFRESH ERROR] {ex.Message}", Color.Red);
                 }
                 finally
                 {
@@ -225,6 +205,13 @@ namespace DriverGuardPrototype
                 ForeColor = Color.White,
                 ShowImageMargin = false
             };
+            menuFixShell = new ToolStripMenuItem("Fix Đen Màn & Mất Nút Nguồn/Khởi Động")
+            {
+                ForeColor = Color.FromArgb(0, 180, 255),
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
+            };
+            menuFixShell.Click += async (s, e) => await ExecuteShellRepairAsync();
+
             menuRestart = new ToolStripMenuItem("Khởi Động Lại")
             {
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
@@ -237,7 +224,7 @@ namespace DriverGuardPrototype
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
             };
             menuShutdown.Click += (s, e) => ExecutePowerAction("shutdown");
-            powerMenu.Items.AddRange(new ToolStripItem[] { menuRestart, menuShutdown });
+            powerMenu.Items.AddRange(new ToolStripItem[] { menuFixShell, menuRestart, menuShutdown });
 
             btnPowerArrow.Click += (s, e) =>
             {
@@ -299,7 +286,8 @@ namespace DriverGuardPrototype
                 btnOpenFolder.Text = "Open Backup Folder";
                 btnCheckUpdate.Text = "Update App";
                 lblLogTitle.Text = "Activity Log && Conflict Alerts:";
-                btnPowerMain.Text = "Refresh Desktop";
+                btnPowerMain.Text = "Refresh System";
+                menuFixShell.Text = "Fix Black Screen & Missing Power/Restart Buttons";
                 menuRestart.Text = "Restart";
                 menuShutdown.Text = "Shut Down";
 
@@ -321,7 +309,8 @@ namespace DriverGuardPrototype
                 btnOpenFolder.Text = "Mở Kho Backup";
                 btnCheckUpdate.Text = "Cập Nhật App";
                 lblLogTitle.Text = "Nhật ký hoạt động && Cảnh báo xung đột:";
-                btnPowerMain.Text = "Làm Mới Giao Diện";
+                btnPowerMain.Text = "Làm Mới Hệ Thống";
+                menuFixShell.Text = "Fix Đen Màn & Mất Nút Nguồn/Khởi Động";
                 menuRestart.Text = "Khởi Động Lại";
                 menuShutdown.Text = "Tắt Nguồn";
 
@@ -357,6 +346,44 @@ namespace DriverGuardPrototype
             watcher?.Dispose();
             trayIcon.Visible = false;
             Environment.Exit(0);
+        }
+
+        private async Task ExecuteShellRepairAsync()
+        {
+            AppendLog(isEnglish
+                ? "[REPAIR] Restoring missing power buttons and resolving black screen..."
+                : "[SỬA LỖI] Đang tiến hành khôi phục nút Nguồn/Khởi động và sửa lỗi đen màn hình...", Color.Orange);
+
+            try
+            {
+                using (RegistryKey? subKey1 = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer", true))
+                {
+                    subKey1?.SetValue("NoClose", 0, RegistryValueKind.DWord);
+                }
+                using (RegistryKey? subKey2 = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer", true))
+                {
+                    subKey2?.SetValue("NoClose", 0, RegistryValueKind.DWord);
+                }
+
+                await Task.Run(() => RunHiddenCommand("taskkill.exe", "/f /im explorer.exe"));
+                await Task.Delay(1000);
+
+                ProcessStartInfo explorerPsi = new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    UseShellExecute = true,
+                    CreateNoWindow = true
+                };
+                Process.Start(explorerPsi);
+
+                AppendLog(isEnglish
+                    ? "[SUCCESS] Shell repair completed successfully!"
+                    : "[THÀNH CÔNG] Khôi phục nút Nguồn/Khởi động và sửa lỗi đen màn hình hoàn tất!", Color.LightGreen);
+            }
+            catch (Exception ex)
+            {
+                AppendLog($"[REPAIR ERROR] {ex.Message}", Color.Red);
+            }
         }
 
         private Button CreateStyledButton(string text, Point location, Color bgColor)
