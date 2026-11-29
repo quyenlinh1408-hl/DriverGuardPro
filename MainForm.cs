@@ -14,7 +14,7 @@ namespace DriverGuardPrototype
 {
     public class MainForm : Form
     {
-        private const string CurrentVersion = "1.0.6";
+        private const string CurrentVersion = "1.0.7";
         private const string GitHubApiUrl = "https://api.github.com/repos/quyenlinh1408-hl/DriverGuardPro/releases/latest";
         private NotifyIcon trayIcon;
         private ManagementEventWatcher? watcher;
@@ -35,6 +35,7 @@ namespace DriverGuardPrototype
         private Button btnPowerMain = null!;
         private Button btnPowerArrow = null!;
         private ContextMenuStrip powerMenu = null!;
+        private ToolStripMenuItem menuRestart = null!;
         private ToolStripMenuItem menuShutdown = null!;
         private RichTextBox txtLog;
 
@@ -161,7 +162,49 @@ namespace DriverGuardPrototype
                 Cursor = Cursors.Hand
             };
             btnPowerMain.FlatAppearance.BorderSize = 0;
-            btnPowerMain.Click += (s, e) => ExecutePowerAction(isRestart: true);
+            btnPowerMain.Click += async (s, e) =>
+            {
+                btnPowerMain.Enabled = false;
+                AppendLog(isEnglish
+                    ? "[SYSTEM] Repairing black screen & restoring missing Power buttons..."
+                    : "[HỆ THỐNG] Đang sửa lỗi đen màn hình & khôi phục nút Nguồn hệ thống...", Color.Cyan);
+
+                try
+                {
+                    using (RegistryKey? subKey1 = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer"))
+                    {
+                        subKey1?.SetValue("NoClose", 0, RegistryValueKind.DWord);
+                    }
+                    using (RegistryKey? subKey2 = Registry.LocalMachine.CreateSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\Explorer"))
+                    {
+                        subKey2?.SetValue("NoClose", 0, RegistryValueKind.DWord);
+                    }
+
+                    RunHiddenCommand("pnputil.exe", "/scan-devices");
+                    RunHiddenCommand("taskkill.exe", "/f /im explorer.exe");
+                    await Task.Delay(1000);
+
+                    ProcessStartInfo explorerPsi = new ProcessStartInfo
+                    {
+                        FileName = "explorer.exe",
+                        UseShellExecute = true,
+                        CreateNoWindow = true
+                    };
+                    Process.Start(explorerPsi);
+
+                    AppendLog(isEnglish
+                        ? "[SUCCESS] System hot-reloaded successfully! Power buttons restored."
+                        : "[THÀNH CÔNG] Đã làm mới hệ thống! Khôi phục nút Nguồn và sửa lỗi đen màn hình thành công.", Color.LightGreen);
+                }
+                catch (Exception ex)
+                {
+                    AppendLog($"[HOT-RELOAD ERROR] {ex.Message}", Color.Red);
+                }
+                finally
+                {
+                    btnPowerMain.Enabled = true;
+                }
+            };
 
             btnPowerArrow = new Button
             {
@@ -182,13 +225,19 @@ namespace DriverGuardPrototype
                 ForeColor = Color.White,
                 ShowImageMargin = false
             };
-            menuShutdown = new ToolStripMenuItem("Tắt Nguồn")
+            menuRestart = new ToolStripMenuItem("Khởi Động Lại Máy")
+            {
+                Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
+            };
+            menuRestart.Click += (s, e) => ExecutePowerAction("restart");
+
+            menuShutdown = new ToolStripMenuItem("Tắt Nguồn Máy Tính")
             {
                 ForeColor = Color.FromArgb(255, 100, 100),
                 Font = new Font("Segoe UI", 9.5f, FontStyle.Bold)
             };
-            menuShutdown.Click += (s, e) => ExecutePowerAction(isRestart: false);
-            powerMenu.Items.Add(menuShutdown);
+            menuShutdown.Click += (s, e) => ExecutePowerAction("shutdown");
+            powerMenu.Items.AddRange(new ToolStripItem[] { menuRestart, menuShutdown });
 
             btnPowerArrow.Click += (s, e) =>
             {
@@ -250,7 +299,8 @@ namespace DriverGuardPrototype
                 btnOpenFolder.Text = "Open Backup Folder";
                 btnCheckUpdate.Text = "Update App";
                 lblLogTitle.Text = "Activity Log && Conflict Alerts:";
-                btnPowerMain.Text = "Restart";
+                btnPowerMain.Text = "Refresh Desktop";
+                menuRestart.Text = "Restart";
                 menuShutdown.Text = "Shut Down";
 
                 if (trayIcon?.ContextMenuStrip != null && trayIcon.ContextMenuStrip.Items.Count >= 3)
@@ -271,8 +321,9 @@ namespace DriverGuardPrototype
                 btnOpenFolder.Text = "Mở Kho Backup";
                 btnCheckUpdate.Text = "Cập Nhật App";
                 lblLogTitle.Text = "Nhật ký hoạt động && Cảnh báo xung đột:";
-                btnPowerMain.Text = "Khởi Động Lại";
-                menuShutdown.Text = "Tắt Nguồn";
+                btnPowerMain.Text = "Làm Mới Giao Diện";
+                menuRestart.Text = "Khởi Động Lại Máy";
+                menuShutdown.Text = "Tắt Nguồn Máy Tính";
 
                 if (trayIcon?.ContextMenuStrip != null && trayIcon.ContextMenuStrip.Items.Count >= 3)
                 {
@@ -283,29 +334,29 @@ namespace DriverGuardPrototype
             }
         }
 
-        private void ExecutePowerAction(bool isRestart)
+        private void ExecutePowerAction(string action)
         {
-            string action = isRestart
-                ? (isEnglish ? "restart " : "khởi động lại ")
-                : (isEnglish ? "shut down " : "tắt nguồn ");
-            string title = isEnglish ? "Confirm power action" : "Xác nhận thao tác nguồn";
-            string message = isEnglish
-                ? $"Are you sure you want to {action}?"
-                : $"Bạn có chắc muốn {action}?";
+            string title = isEnglish ? "System Action Confirmation" : "Xác Nhận Thao Tác Hệ Thống";
+            string message = action switch
+            {
+                "restart" => isEnglish ? "Are you sure you want to RESTART the computer now?" : "Bạn có chắc chắn muốn KHỞI ĐỘNG LẠI máy tính ngay bây giờ không?",
+                "shutdown" => isEnglish ? "Are you sure you want to SHUT DOWN the computer now?" : "Bạn có chắc chắn muốn TẮT NGUỒN máy tính ngay bây giờ không?",
+                _ => ""
+            };
 
-            if (MessageBox.Show(message, title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+            if (string.IsNullOrEmpty(message) ||
+                MessageBox.Show(message, title, MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             {
                 return;
             }
 
-            try
-            {
-                RunHiddenCommand("shutdown.exe", isRestart ? "/r /f /t 3" : "/s /f /t 3");
-            }
-            catch (Exception ex)
-            {
-                AppendLog($"[LOI NGUON] {ex.Message}", Color.Red);
-            }
+            string args = action == "restart" ? "/r /f /t 3" : "/s /f /t 3";
+            RunHiddenCommand("shutdown.exe", args);
+
+            watcher?.Stop();
+            watcher?.Dispose();
+            trayIcon.Visible = false;
+            Environment.Exit(0);
         }
 
         private Button CreateStyledButton(string text, Point location, Color bgColor)
